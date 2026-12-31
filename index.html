@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NETGRID // AI vs. AI Defense Arena</title>
+<style>
+  :root {
+    --bg: #05080d;
+    --bg-panel: #0b111a;
+    --bg-panel-2: #0f1724;
+    --border: #1d2a3d;
+    --border-bright: #2c415e;
+    --text: #d7e3f4;
+    --text-dim: #7c92b0;
+    --blue: #00e5ff;
+    --green: #00ff9c;
+    --red: #ff3b6b;
+    --amber: #ffae42;
+    --purple: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(rgba(0, 229, 255, 0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 255, 0.015) 1px, transparent 1px);
+    background-size: 28px 28px;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Header / Toolbar */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pulse-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    box-shadow: 0 0 8px rgba(124, 146, 176, 0.5);
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+
+  .pulse-dot.running {
+    background: var(--green);
+    box-shadow: 0 0 12px var(--green);
+    animation: pulse 1.4s infinite ease-in-out;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.25); opacity: 0.65; }
+  }
+
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #fff;
+  }
+
+  .brand-title span {
+    color: var(--blue);
+  }
+
+  .brand-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button, select {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text);
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s;
+  }
+
+  button:hover, select:hover {
+    border-color: var(--blue);
+    color: #fff;
+  }
+
+  button:active {
+    transform: translateY(1px);
+  }
+
+  button.primary {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(0, 255, 156, 0.07);
+  }
+
+  button.primary:hover {
+    background: rgba(0, 255, 156, 0.16);
+    box-shadow: 0 0 10px rgba(0, 255, 156, 0.25);
+  }
+
+  button.danger {
+    border-color: var(--red);
+    color: var(--red);
+    background: rgba(255, 59, 107, 0.07);
+  }
+
+  button.danger:hover {
+    background: rgba(255, 59, 107, 0.16);
+  }
+
+  button.active-tab {
+    border-color: var(--blue);
+    color: var(--blue);
+    background: rgba(0, 229, 255, 0.1);
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* KPI Strip */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kpi {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .kpi-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .kpi-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .kpi-value.blue { color: var(--blue); }
+  .kpi-value.green { color: var(--green); }
+  .kpi-value.red { color: var(--red); }
+  .kpi-value.amber { color: var(--amber); }
+
+  /* Main Grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+    gap: 10px;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(15, 23, 36, 0.7);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text-dim);
+  }
+
+  .panel-header strong {
+    color: var(--text);
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 410px;
+    background: radial-gradient(circle at 50% 45%, #0c1626 0%, #060a10 75%);
+  }
+
+  #gridCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: pointer;
+  }
+
+  .canvas-legend {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 10px;
+    color: var(--text-dim);
+    background: rgba(5, 8, 13, 0.78);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    pointer-events: none;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Bottom Grid inside Right Column */
+  .side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .inspector-body {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .node-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .node-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: 1px solid transparent;
+  }
+
+  .badge.secure { color: var(--green); border-color: rgba(0, 255, 156, 0.4); background: rgba(0, 255, 156, 0.08); }
+  .badge.hardened { color: var(--blue); border-color: rgba(0, 229, 255, 0.4); background: rgba(0, 229, 255, 0.08); }
+  .badge.probed { color: var(--amber); border-color: rgba(255, 174, 66, 0.4); background: rgba(255, 174, 66, 0.08); }
+  .badge.compromised { color: var(--red); border-color: rgba(255, 59, 107, 0.4); background: rgba(255, 59, 107, 0.1); }
+  .badge.quarantined { color: var(--purple); border-color: rgba(167, 139, 250, 0.4); background: rgba(167, 139, 250, 0.1); }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .stat-box {
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+
+  .stat-box .lbl {
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .stat-box .val {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .node-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .node-actions button {
+    flex: 1 1 auto;
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+
+  /* Log */
+  .log-wrap {
+    height: 220px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    background: #06090f;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .log-entry {
+    display: grid;
+    grid-template-columns: 54px 48px 1fr;
+    gap: 8px;
+    padding: 3px 5px;
+    border-left: 2px solid var(--border);
+    background: rgba(15, 23, 36, 0.35);
+    border-radius: 0 3px 3px 0;
+  }
+
+  .log-entry.red { border-left-color: var(--red); }
+  .log-entry.blue { border-left-color: var(--blue); }
+  .log-entry.adapt { border-left-color: var(--purple); }
+  .log-entry.system { border-left-color: var(--green); }
+
+  .log-tick { color: var(--text-dim); }
+  .log-tag { font-weight: 700; }
+  .log-entry.red .log-tag { color: var(--red); }
+  .log-entry.blue .log-tag { color: var(--blue); }
+  .log-entry.adapt .log-tag { color: var(--purple); }
+  .log-entry.system .log-tag { color: var(--green); }
+
+  /* Lower Grid: Telemetry Chart + AI Weights */
+  .lower-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 170px;
+    padding: 8px;
+    background: #060a10;
+  }
+
+  #chartCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .weights-body {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .weight-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .weight-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+  }
+
+  .weight-meta .name {
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .dual-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .bar-track {
+    height: 8px;
+    background: #0e1622;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    transition: width 0.25s ease;
+  }
+
+  .bar-fill.red { background: linear-gradient(90deg, #a31b45, var(--red)); }
+  .bar-fill.blue { background: linear-gradient(90deg, #007799, var(--blue)); }
+
+  .toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--blue);
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 5px;
+    font-size: 11px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 50;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .footer-note {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+    padding: 2px 0 6px;
+  }
+
+  @media (max-width: 1024px) {
+    .kpi-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .main-grid, .lower-grid {
+      grid-template-columns: 1fr;
+    }
+    .canvas-wrap {
+      height: 340px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .kpi-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .brand-sub {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div id="statusDot" class="pulse-dot running"></div>
+      <div>
+        <div class="brand-title">NET<span>GRID</span> // AI vs. AI Defense Arena</div>
+        <div class="brand-sub">Offline Adaptive Strategy Simulator &bull; Pure Graph Math (No External Calls)</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="toggleRunBtn" class="primary">PAUSE</button>
+      <button id="stepBtn">STEP +1</button>
+      <select id="speedSelect" title="Simulation Speed">
+        <option value="1200">1x</option>
+        <option value="650" selected>2x</option>
+        <option value="300">4x</option>
+      </select>
+      <select id="modeSelect" title="Arena Balance">
+        <option value="balanced" selected>BALANCED</option>
+        <option value="aggressive">AGGRESSIVE RED</option>
+        <option value="strict">STRICT BLUE</option>
+      </select>
+      <button id="audioBtn">SFX: OFF</button>
+      <button id="exportBtn">EXPORT LOG</button>
+      <button id="resetBtn" class="danger">RESET</button>
+    </div>
+  </header>
+
+  <!-- KPI ROW -->
+  <section class="kpi-row">
+    <div class="kpi">
+      <span class="kpi-label">Round / Tick</span>
+      <span id="kpiTick" class="kpi-value">0</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Red Pressure Score</span>
+      <span id="kpiRed" class="kpi-value red">0</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Blue Defense Score</span>
+      <span id="kpiBlue" class="kpi-value blue">0</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Blue Block Rate</span>
+      <span id="kpiBlockRate" class="kpi-value green">100%</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Compromised Nodes</span>
+      <span id="kpiCompromised" class="kpi-value amber">0 / 12</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Adapt Generation</span>
+      <span id="kpiGen" class="kpi-value">GEN-1</span>
+    </div>
+  </section>
+
+  <!-- MAIN GRID -->
+  <section class="main-grid">
+    <!-- NETWORK CANVAS -->
+    <div class="panel">
+      <div class="panel-header">
+        <span><strong>TOPOLOGY GRAPH</strong> &mdash; Click any node to inspect or override</span>
+        <span id="activeVectorBanner" style="color: var(--amber);">INIT...</span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="gridCanvas"></canvas>
+        <div class="canvas-legend">
+          <div class="legend-item"><span class="swatch" style="background:var(--green)"></span>Secure</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--blue)"></span>Hardened</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--amber)"></span>Probed</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--red)"></span>Compromised</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--purple)"></span>Quarantined</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE: INSPECTOR + LOG -->
+    <div class="side-col">
+      <div class="panel">
+        <div class="panel-header">
+          <strong>NODE INSPECTOR</strong>
+          <span id="inspectorTier">TIER --</span>
+        </div>
+        <div class="inspector-body">
+          <div class="node-title-row">
+            <span id="nodeName" class="node-name">CORE-VAULT</span>
+            <span id="nodeBadge" class="badge secure">SECURE</span>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="lbl">Integrity</div>
+              <div id="nodeIntegrity" class="val">100%</div>
+            </div>
+            <div class="stat-box">
+              <div class="lbl">Firewall Level</div>
+              <div id="nodeFirewall" class="val">LV 2</div>
+            </div>
+            <div class="stat-box">
+              <div class="lbl">Anomaly Score</div>
+              <div id="nodeAnomaly" class="val">0.00</div>
+            </div>
+            <div class="stat-box">
+              <div class="lbl">Last Event</div>
+              <div id="nodeLastEvent" class="val">IDLE</div>
+            </div>
+          </div>
+          <div class="node-actions">
+            <button id="hardenNodeBtn" class="primary">HARDEN (+1)</button>
+            <button id="patchNodeBtn">PATCH (100%)</button>
+            <button id="quarantineNodeBtn">QUARANTINE</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="flex:1;">
+        <div class="panel-header">
+          <strong>LIVE ARENA LOG</strong>
+          <div style="display:flex; gap:4px;">
+            <button class="filter-btn active-tab" data-filter="all" style="padding:2px 6px; font-size:9px;">ALL</button>
+            <button class="filter-btn" data-filter="red" style="padding:2px 6px; font-size:9px;">RED</button>
+            <button class="filter-btn" data-filter="blue" style="padding:2px 6px; font-size:9px;">BLUE</button>
+            <button class="filter-btn" data-filter="adapt" style="padding:2px 6px; font-size:9px;">ADAPT</button>
+          </div>
+        </div>
+        <div id="logWrap" class="log-wrap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOWER GRID: TELEMETRY + WEIGHTS -->
+  <section class="lower-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <strong>TELEMETRY // BLOCK RATE (%) vs. ANOMALY EMA</strong>
+        <span style="font-size:10px;"><span style="color:var(--green)">&#9644; Block %</span> &nbsp; <span style="color:var(--red)">&#9644; Anomaly %</span></span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="chartCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <strong>ADAPTIVE STRATEGY WEIGHTS</strong>
+        <span style="font-size:10px;"><span style="color:var(--red)">RED PREF</span> &nbsp;|&nbsp; <span style="color:var(--blue)">BLUE DEF</span></span>
+      </div>
+      <div id="weightsBody" class="weights-body"></div>
+    </div>
+  </section>
+
+  <div class="footer-note">
+    Single-file offline simulation &bull; Zero dependencies &bull; Designed for minimal disk footprint (save anywhere, e.g. E:\ai-defense-arena\index.html)
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  // Abstract simulation vectors (purely statistical/game-theoretic)
+  const VECTORS = [
+    { id: "BURST",   desc: "High-rate spike anomaly" },
+    { id: "DRIFT",   desc: "Low-and-slow entropy drift" },
+    { id: "LATERAL", desc: "Cross-tier graph relay probe" },
+    { id: "DECOY",   desc: "Noise jitter diversion" }
+  ];
+
+  // Network topology (normalized 0..1 coordinates)
+  const BASE_NODES = [
+    { id: "gw-1",   name: "GW-ALPHA",   tier: "EDGE", x: 0.11, y: 0.30, baseFw: 2 },
+    { id: "gw-2",   name: "GW-OMEGA",   tier: "EDGE", x: 0.11, y: 0.70, baseFw: 2 },
+    { id: "prx-1",  name: "PROXY-01",   tier: "DMZ",  x: 0.30, y: 0.20, baseFw: 2 },
+    { id: "prx-2",  name: "PROXY-02",   tier: "DMZ",  x: 0.30, y: 0.50, baseFw: 2 },
+    { id: "prx-3",  name: "PROXY-03",   tier: "DMZ",  x: 0.30, y: 0.80, baseFw: 2 },
+    { id: "api-1",  name: "GATE-API",   tier: "APP",  x: 0.52, y: 0.25, baseFw: 3 },
+    { id: "rly-1",  name: "RELAY-01",   tier: "APP",  x: 0.52, y: 0.52, baseFw: 2 },
+    { id: "auth-1", name: "AUTH-NODE",  tier: "APP",  x: 0.52, y: 0.78, baseFw: 3 },
+    { id: "db-1",   name: "DATA-SHARD", tier: "CORE", x: 0.74, y: 0.32, baseFw: 3 },
+    { id: "mon-1",  name: "SENTINEL",   tier: "CORE", x: 0.74, y: 0.68, baseFw: 4 },
+    { id: "key-1",  name: "KEY-STORE",  tier: "VAULT",x: 0.90, y: 0.30, baseFw: 4 },
+    { id: "core-0", name: "CORE-VAULT", tier: "VAULT",x: 0.90, y: 0.68, baseFw: 4 }
+  ];
+
+  const EDGES = [
+    ["gw-1", "prx-1"], ["gw-1", "prx-2"],
+    ["gw-2", "prx-2"], ["gw-2", "prx-3"],
+    ["prx-1", "api-1"], ["prx-1", "rly-1"],
+    ["prx-2", "api-1"], ["prx-2", "rly-1"], ["prx-2", "auth-1"],
+    ["prx-3", "rly-1"], ["prx-3", "auth-1"],
+    ["api-1", "db-1"], ["rly-1", "db-1"], ["rly-1", "mon-1"], ["auth-1", "mon-1"],
+    ["db-1", "key-1"], ["db-1", "core-0"],
+    ["mon-1", "key-1"], ["mon-1", "core-0"],
+    ["key-1", "core-0"]
+  ];
+
+  // State
+  let nodes = [];
+  let nodeMap = new Map();
+  let pulses = [];
+  let logs = [];
+  let history = [];
+  let running = true;
+  let timer = null;
+  let animFrame = null;
+  let tickCount = 0;
+  let redScore = 0;
+  let blueScore = 0;
+  let totalProbes = 0;
+  let blockedProbes = 0;
+  let anomalyEMA = 0.12;
+  let adaptGen = 1;
+  let selectedNodeId = "core-0";
+  let logFilter = "all";
+  let sfxEnabled = false;
+  let audioCtx = null;
+
+  // Adaptive agent weights
+  let redAI = {};
+  let blueAI = {};
+
+  function initState() {
+    nodes = BASE_NODES.map(n => ({
+      ...n,
+      integrity: 100,
+      firewall: n.baseFw,
+      anomaly: 0,
+      status: n.baseFw >= 4 ? "hardened" : "secure",
+      lastEvent: "IDLE",
+      flash: 0
+    }));
+    nodeMap = new Map(nodes.map(n => [n.id, n]));
+    pulses = [];
+    logs = [];
+    history = [];
+    tickCount = 0;
+    redScore = 0;
+    blueScore = 0;
+    totalProbes = 0;
+    blockedProbes = 0;
+    anomalyEMA = 0.1;
+    adaptGen = 1;
+
+    redAI = {
+      weights: { BURST: 1.0, DRIFT: 1.0, LATERAL: 1.0, DECOY: 1.0 },
+      wins:    { BURST: 0,   DRIFT: 0,   LATERAL: 0,   DECOY: 0   },
+      tries:   { BURST: 1,   DRIFT: 1,   LATERAL: 1,   DECOY: 1   }
+    };
+
+    blueAI = {
+      sensitivity: { BURST: 1.0, DRIFT: 1.0, LATERAL: 1.0, DECOY: 1.0 },
+      budget: 2,
+      threshold: 0.45
+    };
+
+    if (!nodeMap.has(selectedNodeId)) selectedNodeId = "core-0";
+
+    addLog("system", "INIT", "NETGRID initialized (12 nodes, 20 links). Red/Blue adaptive agents online.");
+    renderAll();
+  }
+
+  // Audio (Web Audio API, zero files)
+  function playTone(freq, duration = 0.06, type = "sine", gainVal = 0.04) {
+    if (!sfxEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (_) {
+      // Ignore audio errors
+    }
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+  }
+
+  function addLog(kind, tag, text) {
+    logs.unshift({
+      tick: String(tickCount).padStart(4, "0"),
+      kind,
+      tag,
+      text
+    });
+    if (logs.length > 140) logs.pop();
+    renderLog();
+  }
+
+  function getNeighbors(id) {
+    const out = [];
+    for (const [a, b] of EDGES) {
+      if (a === id) out.push(b);
+      else if (b === id) out.push(a);
+    }
+    return out;
+  }
+
+  function chooseRedVector() {
+    // Soft UCB-inspired selection based on success rate + exploration
+    const total = Object.values(redAI.tries).reduce((a, b) => a + b, 0);
+    let best = VECTORS[0].id;
+    let bestScore = -Infinity;
+    for (const v of VECTORS) {
+      const id = v.id;
+      const rate = redAI.wins[id] / redAI.tries[id];
+      const explore = 0.65 * Math.sqrt(Math.log(total + 1) / redAI.tries[id]);
+      const noise = Math.random() * 0.25;
+      const score = rate * redAI.weights[id] + explore + noise;
+      if (score > bestScore) {
+        bestScore = score;
+        best = id;
+      }
+    }
+    return best;
+  }
+
+  function chooseRedTarget(vector) {
+    const reachable = nodes.filter(n => n.status !== "quarantined");
+    if (reachable.length === 0) return null;
+
+    if (vector === "LATERAL") {
+      const compromised = reachable.filter(n => n.status === "compromised");
+      if (compromised.length > 0) {
+        const src = compromised[Math.floor(Math.random() * compromised.length)];
+        const neighbors = getNeighbors(src.id)
+          .map(id => nodeMap.get(id))
+          .filter(n => n && n.status !== "quarantined");
+        if (neighbors.length > 0) {
+          return {
+            source: src,
+            target: neighbors[Math.floor(Math.random() * neighbors.length)]
+          };
+        }
+      }
+    }
+
+    // Prefer EDGE/DMZ when nothing is compromised, otherwise mix
+    const hasComp = reachable.some(n => n.status === "compromised");
+    const pool = hasComp
+      ? reachable
+      : reachable.filter(n => n.tier === "EDGE" || n.tier === "DMZ" || n.tier === "APP");
+    const target = (pool.length ? pool : reachable)[Math.floor(Math.random() * (pool.length || reachable.length))];
+    const neighbors = getNeighbors(target.id).map(id => nodeMap.get(id)).filter(Boolean);
+    const source = neighbors.length ? neighbors[Math.floor(Math.random() * neighbors.length)] : target;
+    return { source, target };
+  }
+
+  function getModeMultipliers() {
+    const mode = document.getElementById("modeSelect").value;
+    if (mode === "aggressive") return { red: 1.24, blue: 0.90 };
+    if (mode === "strict")     return { red: 0.85, blue: 1.25 };
+    return { red: 1.0, blue: 1.0 };
+  }
+
+  function spawnPulse(fromNode, toNode, color, label) {
+    pulses.push({
+      x1: fromNode.x, y1: fromNode.y,
+      x2: toNode.x,   y2: toNode.y,
+      t: 0,
+      speed: 0.032 + Math.random() * 0.015,
+      color,
+      label
+    });
+  }
+
+  function stepSimulation() {
+    tickCount += 1;
+    totalProbes += 1;
+    const mult = getModeMultipliers();
+
+    // Cool down node anomalies and flash
+    for (const n of nodes) {
+      n.anomaly = Math.max(0, n.anomaly * 0.86);
+      n.flash = Math.max(0, n.flash - 0.05);
+      if (n.status === "probed" && n.anomaly < 0.25) {
+        n.status = n.firewall >= 4 ? "hardened" : "secure";
+      }
+    }
+
+    // --- RED AGENT TURN ---
+    const vector = chooseRedVector();
+    const pair = chooseRedTarget(vector);
+    if (!pair) {
+      addLog("system", "LOCK", "All nodes quarantined. Blue holds complete isolation.");
+      recordHistory();
+      renderAll();
+      return;
+    }
+
+    const { source, target } = pair;
+    redAI.tries[vector] += 1;
+
+    const redPower = (0.42 + redAI.weights[vector] * 0.28 + Math.random() * 0.35) * mult.red;
+    const bluePower = (
+      0.26 +
+      target.firewall * 0.14 +
+      blueAI.sensitivity[vector] * 0.26 +
+      Math.random() * 0.22
+    ) * mult.blue;
+
+    target.anomaly = Math.min(1, target.anomaly + Math.min(0.65, redPower * 0.55));
+    anomalyEMA = anomalyEMA * 0.82 + target.anomaly * 0.18;
+
+    document.getElementById("activeVectorBanner").textContent =
+      `ACTIVE: ${vector} -> ${target.name}`;
+
+    if (bluePower >= redPower) {
+      // Blocked
+      blockedProbes += 1;
+      blueScore += 12;
+      target.lastEvent = `BLOCKED ${vector}`;
+      target.flash = 1.0;
+      if (target.status === "secure") target.status = "probed";
+      spawnPulse(source, target, "#00e5ff", "BLK");
+      addLog("blue", "BLOCK", `${target.name} deflected ${vector} probe (DEF ${bluePower.toFixed(2)} vs ${redPower.toFixed(2)}).`);
+      playTone(620, 0.05, "triangle", 0.03);
+
+      // Red adapts slightly downward on blocked vector, boosts another
+      redAI.weights[vector] = Math.max(0.55, redAI.weights[vector] * 0.96);
+    } else {
+      // Red scored
+      redAI.wins[vector] += 1;
+      redScore += 18;
+      const dmg = Math.round(18 + (redPower - bluePower) * 32);
+      target.integrity = Math.max(0, target.integrity - dmg);
+      target.lastEvent = `HIT ${vector} (-${dmg}%)`;
+      target.flash = 1.0;
+      spawnPulse(source, target, "#ff3b6b", "HIT");
+
+      if (target.integrity <= 35) {
+        target.status = "compromised";
+        redScore += 20;
+        addLog("red", "BREACH", `${target.name} integrity ${target.integrity}% via ${vector}. Node compromised!`);
+        playTone(175, 0.13, "sawtooth", 0.05);
+      } else {
+        target.status = "probed";
+        addLog("red", "PROBE", `${vector} slipped past ${target.name} (-${dmg}% integrity).`);
+        playTone(260, 0.08, "square", 0.035);
+      }
+
+      // Red boosts winning vector
+      redAI.weights[vector] = Math.min(2.2, redAI.weights[vector] + 0.14);
+
+      // Blue adapts immediately to the vector that got through
+      blueAI.sensitivity[vector] = Math.min(2.4, blueAI.sensitivity[vector] + 0.16);
+      adaptGen += 1;
+      addLog("adapt", "BLUE+", `Auto-tuned ${vector} detector weight to ${blueAI.sensitivity[vector].toFixed(2)}x (GEN-${adaptGen}).`);
+    }
+
+    // --- BLUE AGENT AUTONOMOUS MAINTENANCE ---
+    const compromisedList = nodes.filter(n => n.status === "compromised");
+    if (compromisedList.length > 0 && tickCount % 2 === 0) {
+      const fixNode = compromisedList.sort((a, b) => a.integrity - b.integrity)[0];
+      fixNode.integrity = Math.min(100, fixNode.integrity + 38);
+      if (fixNode.integrity > 45) {
+        fixNode.status = fixNode.firewall >= 4 ? "hardened" : "secure";
+        fixNode.lastEvent = "PATCHED BY BLUE";
+        blueScore += 8;
+        addLog("blue", "PATCH", `Blue restored ${fixNode.name} to ${fixNode.integrity}% integrity.`);
+      }
+    }
+
+    if (tickCount % 5 === 0) {
+      // Harden weakest non-quarantined node occasionally
+      const candidates = nodes.filter(n => n.status !== "quarantined" && n.firewall < 6);
+      if (candidates.length) {
+        const weak = candidates.sort((a, b) => a.firewall - b.firewall)[0];
+        if (weak.firewall < 5 && Math.random() < 0.55) {
+          weak.firewall += 1;
+          if (weak.status === "secure" && weak.firewall >= 4) weak.status = "hardened";
+          weak.lastEvent = `FW UP -> LV ${weak.firewall}`;
+          addLog("adapt", "RULE+", `Blue raised ${weak.name} firewall to LV ${weak.firewall}.`);
+        }
+      }
+      // Subtle decay on unused Blue sensitivities to simulate shifting budget
+      for (const v of VECTORS) {
+        blueAI.sensitivity[v.id] = Math.max(0.65, blueAI.sensitivity[v.id] * 0.985);
+      }
+    }
+
+    recordHistory();
+    renderAll();
+  }
+
+  function recordHistory() {
+    const rate = totalProbes ? Math.round((blockedProbes / totalProbes) * 100) : 100;
+    history.push({ rate, anomaly: Math.round(anomalyEMA * 100) });
+    if (history.length > 60) history.shift();
+  }
+
+  // Rendering: KPIs, Inspector, Log, Weights
+  function renderKPIs() {
+    const blockRate = totalProbes ? Math.round((blockedProbes / totalProbes) * 100) : 100;
+    const comp = nodes.filter(n => n.status === "compromised").length;
+    document.getElementById("kpiTick").textContent = tickCount;
+    document.getElementById("kpiRed").textContent = redScore;
+    document.getElementById("kpiBlue").textContent = blueScore;
+    document.getElementById("kpiBlockRate").textContent = `${blockRate}%`;
+    document.getElementById("kpiCompromised").textContent = `${comp} / ${nodes.length}`;
+    document.getElementById("kpiGen").textContent = `GEN-${adaptGen}`;
+  }
+
+  function renderInspector() {
+    const n = nodeMap.get(selectedNodeId);
+    if (!n) return;
+    document.getElementById("nodeName").textContent = n.name;
+    document.getElementById("inspectorTier").textContent = `TIER ${n.tier}`;
+    document.getElementById("nodeIntegrity").textContent = `${n.integrity}%`;
+    document.getElementById("nodeFirewall").textContent = `LV ${n.firewall}`;
+    document.getElementById("nodeAnomaly").textContent = n.anomaly.toFixed(2);
+    document.getElementById("nodeLastEvent").textContent = n.lastEvent;
+
+    const badge = document.getElementById("nodeBadge");
+    badge.className = `badge ${n.status}`;
+    badge.textContent = n.status.toUpperCase();
+
+    const qBtn = document.getElementById("quarantineNodeBtn");
+    qBtn.textContent = n.status === "quarantined" ? "RELEASE" : "QUARANTINE";
+  }
+
+  function renderLog() {
+    const wrap = document.getElementById("logWrap");
+    const filtered = logFilter === "all" ? logs : logs.filter(l => l.kind === logFilter);
+    wrap.innerHTML = filtered.slice(0, 60).map(l => `
+      <div class="log-entry ${l.kind}">
+        <span class="log-tick">T${l.tick}</span>
+        <span class="log-tag">${l.tag}</span>
+        <span>${escapeHtml(l.text)}</span>
+      </div>
+    `).join("");
+  }
+
+  function renderWeights() {
+    const container = document.getElementById("weightsBody");
+    container.innerHTML = VECTORS.map(v => {
+      const rw = redAI.weights[v.id];
+      const bw = blueAI.sensitivity[v.id];
+      const rPct = Math.min(100, Math.round((rw / 2.4) * 100));
+      const bPct = Math.min(100, Math.round((bw / 2.4) * 100));
+      return `
+        <div class="weight-row">
+          <div class="weight-meta">
+            <span class="name">${v.id} <span style="color:var(--text-dim); font-weight:400;">&mdash; ${v.desc}</span></span>
+            <span><span style="color:var(--red)">${rw.toFixed(2)}x</span> / <span style="color:var(--blue)">${bw.toFixed(2)}x</span></span>
+          </div>
+          <div class="dual-bar">
+            <div class="bar-track"><div class="bar-fill red" style="width:${rPct}%"></div></div>
+            <div class="bar-track"><div class="bar-fill blue" style="width:${bPct}%"></div></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  // Canvas: Network Topology
+  const gridCanvas = document.getElementById("gridCanvas");
+  const gridCtx = gridCanvas.getContext("2d");
+
+  function resizeCanvases() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const gr = gridCanvas.parentElement.getBoundingClientRect();
+    gridCanvas.width = Math.max(200, Math.floor(gr.width * dpr));
+    gridCanvas.height = Math.max(200, Math.floor(gr.height * dpr));
+    gridCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cr = chartCanvas.parentElement.getBoundingClientRect();
+    chartCanvas.width = Math.max(150, Math.floor((cr.width - 16) * dpr));
+    chartCanvas.height = Math.max(100, Math.floor((cr.height - 16) * dpr));
+    chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    drawChart();
+  }
+
+  function statusColor(status) {
+    switch (status) {
+      case "hardened":    return "#00e5ff";
+      case "probed":      return "#ffae42";
+      case "compromised": return "#ff3b6b";
+      case "quarantined": return "#a78bfa";
+      default:            return "#00ff9c";
+    }
+  }
+
+  function drawGrid() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = gridCanvas.width / dpr;
+    const h = gridCanvas.height / dpr;
+    gridCtx.clearRect(0, 0, w, h);
+
+    // Subtle tier labels
+    const tiers = [
+      { label: "EDGE", x: 0.11 },
+      { label: "DMZ", x: 0.30 },
+      { label: "APP", x: 0.52 },
+      { label: "CORE", x: 0.74 },
+      { label: "VAULT", x: 0.90 }
+    ];
+    gridCtx.font = "10px monospace";
+    gridCtx.textAlign = "center";
+    gridCtx.fillStyle = "rgba(124, 146, 176, 0.65)";
+    for (const t of tiers) {
+      gridCtx.fillText(t.label, t.x * w, 18);
+      gridCtx.strokeStyle = "rgba(29, 42, 61, 0.35)";
+      gridCtx.setLineDash([3, 6]);
+      gridCtx.beginPath();
+      gridCtx.moveTo(t.x * w, 24);
+      gridCtx.lineTo(t.x * w, h - 28);
+      gridCtx.stroke();
+    }
+    gridCtx.setLineDash([]);
+
+    // Draw edges
+    for (const [aid, bid] of EDGES) {
+      const a = nodeMap.get(aid);
+      const b = nodeMap.get(bid);
+      if (!a || !b) continue;
+      const isolated = a.status === "quarantined" || b.status === "quarantined";
+      gridCtx.strokeStyle = isolated ? "rgba(167, 139, 250, 0.18)" : "rgba(44, 65, 94, 0.7)";
+      gridCtx.lineWidth = isolated ? 1 : 1.4;
+      gridCtx.beginPath();
+      gridCtx.moveTo(a.x * w, a.y * h);
+      gridCtx.lineTo(b.x * w, b.y * h);
+      gridCtx.stroke();
+    }
+
+    // Update & draw pulses
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i];
+      p.t += p.speed;
+      if (p.t >= 1) {
+        pulses.splice(i, 1);
+        continue;
+      }
+      const px = (p.x1 + (p.x2 - p.x1) * p.t) * w;
+      const py = (p.y1 + (p.y2 - p.y1) * p.t) * h;
+
+      gridCtx.fillStyle = p.color;
+      gridCtx.shadowColor = p.color;
+      gridCtx.shadowBlur = 10;
+      gridCtx.beginPath();
+      gridCtx.arc(px, py, 4, 0, Math.PI * 2);
+      gridCtx.fill();
+      gridCtx.shadowBlur = 0;
+
+      gridCtx.font = "9px monospace";
+      gridCtx.fillStyle = "#fff";
+      gridCtx.fillText(p.label, px, py - 8);
+    }
+
+    // Draw nodes
+    for (const n of nodes) {
+      const nx = n.x * w;
+      const ny = n.y * h;
+      const col = statusColor(n.status);
+      const isSelected = n.id === selectedNodeId;
+      const radius = isSelected ? 18 : 15;
+
+      // Anomaly halo
+      if (n.anomaly > 0.08 || n.flash > 0.05) {
+        const haloR = radius + 6 + n.flash * 10;
+        gridCtx.strokeStyle = col;
+        gridCtx.globalAlpha = Math.min(0.7, n.anomaly * 0.65 + n.flash * 0.5);
+        gridCtx.lineWidth = 2;
+        gridCtx.beginPath();
+        gridCtx.arc(nx, ny, haloR, 0, Math.PI * 2);
+        gridCtx.stroke();
+        gridCtx.globalAlpha = 1;
+      }
+
+      // Selection ring
+      if (isSelected) {
+        gridCtx.strokeStyle = "#ffffff";
+        gridCtx.lineWidth = 1.5;
+        gridCtx.setLineDash([4, 3]);
+        gridCtx.beginPath();
+        gridCtx.arc(nx, ny, radius + 6, 0, Math.PI * 2);
+        gridCtx.stroke();
+        gridCtx.setLineDash([]);
+      }
+
+      // Node body
+      gridCtx.fillStyle = "#0b111a";
+      gridCtx.strokeStyle = col;
+      gridCtx.lineWidth = 2.2;
+      gridCtx.beginPath();
+      gridCtx.arc(nx, ny, radius, 0, Math.PI * 2);
+      gridCtx.fill();
+      gridCtx.stroke();
+
+      // Integrity text inside node
+      gridCtx.font = "bold 9px monospace";
+      gridCtx.fillStyle = "#fff";
+      gridCtx.textAlign = "center";
+      gridCtx.textBaseline = "middle";
+      gridCtx.fillText(`${n.integrity}`, nx, ny);
+
+      // Name label below node with dark pill backdrop for clarity
+      gridCtx.font = "10px monospace";
+      const labelY = ny + radius + 7;
+      const tw = gridCtx.measureText(n.name).width;
+      gridCtx.fillStyle = "rgba(5, 8, 13, 0.85)";
+      gridCtx.fillRect(nx - tw / 2 - 4, labelY - 1, tw + 8, 13);
+      gridCtx.fillStyle = isSelected ? "#fff" : "#b8cbe6";
+      gridCtx.textBaseline = "top";
+      gridCtx.fillText(n.name, nx, labelY);
+    }
+
+    animFrame = requestAnimationFrame(drawGrid);
+  }
+
+  // Canvas: Telemetry Chart
+  const chartCanvas = document.getElementById("chartCanvas");
+  const chartCtx = chartCanvas.getContext("2d");
+
+  function drawChart() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = chartCanvas.width / dpr;
+    const h = chartCanvas.height / dpr;
+    chartCtx.clearRect(0, 0, w, h);
+
+    // Horizontal grid lines
+    chartCtx.strokeStyle = "rgba(29, 42, 61, 0.7)";
+    chartCtx.lineWidth = 1;
+    chartCtx.font = "9px monospace";
+    chartCtx.fillStyle = "rgba(124, 146, 176, 0.65)";
+    chartCtx.textAlign = "left";
+    for (const pct of [0, 50, 100]) {
+      const y = h - 10 - ((pct / 100) * (h - 20));
+      chartCtx.beginPath();
+      chartCtx.moveTo(28, y);
+      chartCtx.lineTo(w - 6, y);
+      chartCtx.stroke();
+      chartCtx.fillText(`${pct}%`, 2, y + 3);
+    }
+
+    if (history.length < 2) return;
+
+    const plotW = w - 36;
+    const plotH = h - 20;
+
+    const drawSeries = (key, color) => {
+      chartCtx.strokeStyle = color;
+      chartCtx.lineWidth = 2;
+      chartCtx.beginPath();
+      history.forEach((pt, idx) => {
+        const x = 28 + (idx / Math.max(1, history.length - 1)) * plotW;
+        const y = h - 10 - (pt[key] / 100) * plotH;
+        if (idx === 0) chartCtx.moveTo(x, y);
+        else chartCtx.lineTo(x, y);
+      });
+      chartCtx.stroke();
+    };
+
+    drawSeries("rate", "#00ff9c");
+    drawSeries("anomaly", "#ff3b6b");
+  }
+
+  function renderAll() {
+    renderKPIs();
+    renderInspector();
+    renderWeights();
+    drawChart();
+  }
+
+  // Loop management
+  function restartTimer() {
+    clearInterval(timer);
+    if (!running) return;
+    const ms = Number(document.getElementById("speedSelect").value) || 650;
+    timer = setInterval(stepSimulation, ms);
+  }
+
+  // Interactions
+  gridCanvas.addEventListener("click", (e) => {
+    const rect = gridCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = gridCanvas.width / dpr;
+    const h = gridCanvas.height / dpr;
+
+    let closest = null;
+    let minD = 28;
+    for (const n of nodes) {
+      const dx = n.x * w - mx;
+      const dy = n.y * h - my;
+      const d = Math.hypot(dx, dy);
+      if (d < minD) {
+        minD = d;
+        closest = n;
+      }
+    }
+    if (closest) {
+      selectedNodeId = closest.id;
+      renderInspector();
+      playTone(500, 0.04, "sine", 0.025);
+    }
+  });
+
+  document.getElementById("toggleRunBtn").addEventListener("click", () => {
+    running = !running;
+    const btn = document.getElementById("toggleRunBtn");
+    const dot = document.getElementById("statusDot");
+    btn.textContent = running ? "PAUSE" : "START";
+    dot.classList.toggle("running", running);
+    restartTimer();
+  });
+
+  document.getElementById("stepBtn").addEventListener("click", () => {
+    stepSimulation();
+  });
+
+  document.getElementById("speedSelect").addEventListener("change", () => {
+    restartTimer();
+  });
+
+  document.getElementById("modeSelect").addEventListener("change", () => {
+    const m = document.getElementById("modeSelect").value.toUpperCase();
+    addLog("system", "MODE", `Switched arena balance to ${m}.`);
+    showToast(`Mode: ${m}`);
+  });
+
+  document.getElementById("audioBtn").addEventListener("click", (e) => {
+    sfxEnabled = !sfxEnabled;
+    e.currentTarget.textContent = sfxEnabled ? "SFX: ON" : "SFX: OFF";
+    e.currentTarget.classList.toggle("active-tab", sfxEnabled);
+    if (sfxEnabled) playTone(720, 0.06, "triangle", 0.035);
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    initState();
+    restartTimer();
+    showToast("Arena reset");
+  });
+
+  document.getElementById("exportBtn").addEventListener("click", () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      tickCount,
+      redScore,
+      blueScore,
+      adaptGen,
+      redWeights: redAI.weights,
+      blueSensitivity: blueAI.sensitivity,
+      logs: logs.slice().reverse()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `netgrid-log-tick-${tickCount}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+    showToast("Log exported as JSON");
+  });
+
+  document.getElementById("hardenNodeBtn").addEventListener("click", () => {
+    const n = nodeMap.get(selectedNodeId);
+    if (!n) return;
+    n.firewall = Math.min(8, n.firewall + 1);
+    if (n.status === "secure") n.status = "hardened";
+    n.lastEvent = `MANUAL FW LV ${n.firewall}`;
+    blueScore += 5;
+    addLog("system", "USER", `Commander hardened ${n.name} to LV ${n.firewall}.`);
+    playTone(760, 0.05, "sine", 0.03);
+    renderAll();
+  });
+
+  document.getElementById("patchNodeBtn").addEventListener("click", () => {
+    const n = nodeMap.get(selectedNodeId);
+    if (!n) return;
+    n.integrity = 100;
+    n.anomaly = 0;
+    n.status = n.firewall >= 4 ? "hardened" : "secure";
+    n.lastEvent = "MANUAL PATCH";
+    addLog("system", "USER", `Commander patched ${n.name} back to 100% integrity.`);
+    playTone(680, 0.06, "triangle", 0.03);
+    renderAll();
+  });
+
+  document.getElementById("quarantineNodeBtn").addEventListener("click", () => {
+    const n = nodeMap.get(selectedNodeId);
+    if (!n) return;
+    if (n.status === "quarantined") {
+      n.status = n.integrity <= 35 ? "compromised" : (n.firewall >= 4 ? "hardened" : "secure");
+      n.lastEvent = "RELEASED";
+      addLog("system", "USER", `Commander released ${n.name} from quarantine.`);
+    } else {
+      n.status = "quarantined";
+      n.lastEvent = "QUARANTINED";
+      addLog("system", "USER", `Commander isolated ${n.name} from network graph.`);
+    }
+    playTone(390, 0.07, "square", 0.025);
+    renderAll();
+  });
+
+  document.querySelectorAll(".filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active-tab"));
+      btn.classList.add("active-tab");
+      logFilter = btn.dataset.filter;
+      renderLog();
+    });
+  });
+
+  window.addEventListener("resize", resizeCanvases);
+  window.addEventListener("load", () => {
+    initState();
+    resizeCanvases();
+    cancelAnimationFrame(animFrame);
+    drawGrid();
+    restartTimer();
+  });
+})();
+</script>
+</body>
+</html>
